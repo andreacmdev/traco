@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { emptyDoc, parseDoc, type Doc, type Kind, type Page } from './core/model'
-import { findStart, simulate, timeline, type Answer, type Timeline } from './core/sim'
+import { buildPlan, findStart, simulate, timeline, type Answer, type Timeline } from './core/sim'
 import { extent } from './core/render'
 import type { Clip } from './core/ops'
+import type { Proposal } from './core/agent'
 
 export interface View { x: number; y: number; z: number }
 export type Part = 'text' | 'label' | { col: string }
@@ -10,14 +11,18 @@ export interface State {
   doc: Doc; saved: Doc; path: string | null; pageId: string; sel: Set<string>; mode: 'draw' | 'sim'; tool: Kind | 'select' | 'hand'
   dark: boolean; past: Doc[]; future: Doc[]; edit: { id: string; part: Part } | null
   toast: { text: string; act?: { label: string; run: () => void }; bad?: boolean } | null
-  modal: null | 'home' | 'export' | 'import' | 'keys'; ask: null | { title: string; text: string; go: (r: 'save' | 'drop') => void }
+  modal: null | 'home' | 'export' | 'import' | 'keys' | 'props' | 'connect' | 'library'; ask: null | { title: string; text: string; go: (r: 'save' | 'drop') => void }
   view: View; views: Record<string, View>; quick: null | { x: number; y: number; wx: number; wy: number; from: import('./core/model').End }
   scenario: string | null; answers: Answer[]; tl: Timeline | null; step: number; playing: boolean; speed: number; follow: boolean; waiting: boolean
+  /** propostas dos agentes; rev é a que está aberta e call a que pede atenção */
+  props: Proposal[]; rev: string | null; call: string | null; build: { page: string; t0: number; rate: number; plan: ReturnType<typeof buildPlan> } | null
 }
+/** Ligações com o módulo dos agentes, que depende deste. */
+export const hooks = { leave: () => {}, built: () => {} }
 const first = emptyDoc()
 let s: State = {
   doc: first, saved: first, path: null, pageId: first.pages[0].id, sel: new Set(), mode: 'draw', tool: 'select', dark: localStorage.getItem('dark') === '1', past: [], future: [], edit: null,
-  toast: null, modal: 'home', ask: null, view: { x: -400, y: -300, z: 1 }, views: {}, quick: null, scenario: null, answers: [], tl: null, step: 0, playing: false, speed: 1, follow: false, waiting: false,
+  toast: null, modal: 'home', ask: null, view: { x: -400, y: -300, z: 1 }, views: {}, quick: null, scenario: null, answers: [], tl: null, step: 0, playing: false, speed: 1, follow: false, waiting: false, props: [], rev: null, call: null, build: null,
 }
 const subs = new Set<() => void>()
 export const get = () => s
@@ -76,6 +81,7 @@ export function zoomTo(z: number, cx = board.w / 2, cy = board.h / 2) {
   set({ view: { z: n, x: v.x + cx / v.z - cx / n, y: v.y + cy / v.z - cy / n } })
 }
 export function goPage(id: string) {
+  if (s.build) set({ build: null })
   if (id === s.pageId) return
   const views = { ...s.views, [s.pageId]: s.view }, p = s.doc.pages.find(p => p.id === id)!
   set({ pageId: id, views, view: views[id] ?? fitView(p), sel: new Set(), edit: null, quick: null, scenario: null, answers: [] })
@@ -134,6 +140,7 @@ const fail = (e: unknown, what: string) => toast(`${what} ${e instanceof Error ?
 export function take(d: Opened | null) { if (!d) return; if (d.error) return toast(d.error, undefined, true); try { loadDoc(parseDoc(d.text), d.path) } catch (e) { fail(e, '') } }
 /** Protege alterações não salvas antes de trocar de arquivo. */
 export function guard(go: () => void) {
+  hooks.leave()
   if (!dirty()) return go()
   set({ ask: { title: `Salvar as alterações em ${s.doc.name}?`, text: 'Se você não salvar, as alterações feitas desde o último salvamento serão perdidas.', go: async r => { set({ ask: null }); if (r === 'drop' || (await save())) go() } } })
 }
@@ -152,4 +159,4 @@ export const open = () => guard(async () => { try { take(await window.desk.open(
 export { fail }
 
 let dt = 0
-subscribe(() => { clearTimeout(dt); if (dirty() && !base) dt = window.setTimeout(() => window.desk.draft.write(JSON.stringify({ path: s.path, doc: s.doc })).catch(() => {}), 1500) })
+subscribe(() => { clearTimeout(dt); if (dirty() && !base && !s.rev) dt = window.setTimeout(() => window.desk.draft.write(JSON.stringify({ path: s.path, doc: s.doc })).catch(() => {}), 1500) })

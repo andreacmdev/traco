@@ -5,7 +5,7 @@ import { circle, drawPage, rr, shapePath, THEMES, trace } from '../core/render'
 import { fit, F, measure, MONO, UI } from '../core/text'
 import { addFlow, addRel, patchEdge, patchNode, planRel, rowAt, withContents } from '../core/ops'
 import { focusAt, frameAt } from '../core/sim'
-import { answer, board, clock, edit, get, live, liveCancel, liveEnd, page, set, subscribe, useS, usePage, zoomTo } from '../store'
+import { answer, board, clock, edit, get, hooks, live, liveCancel, liveEnd, page, set, subscribe, useS, usePage, zoomTo } from '../store'
 import { Icon } from './icons'
 
 type Drag =
@@ -46,6 +46,7 @@ export function Canvas() {
         if (clock.t >= end) set({ playing: false, waiting: wait })
         else if (clock.t >= clock.stopAt) set({ playing: false })
       }
+      if (s.build) { R.dirty = true; if ((now - s.build.t0) * s.build.rate > s.build.plan.total + 500) hooks.built() }
       if (!R.dirty) return
       R.dirty = false
       paint(ctx)
@@ -66,7 +67,8 @@ export function Canvas() {
       for (let x = Math.ceil(v.x / step) * step; x < v.x + board.w / v.z; x += step) for (let y = Math.ceil(v.y / step) * step; y < v.y + board.h / v.z; y += step) g.fillRect((x - v.x) * v.z - 0.8, (y - v.y) * v.z - 0.8, 1.6, 1.6)
       g.save(); g.scale(v.z, v.z); g.translate(-v.x, -v.y)
       const hot = new Set([...s.sel, ...(R.edge && !drag ? [R.edge] : [])])
-      drawPage(g, p, { theme: th, sim: f, hot, hideText: s.edit && typeof s.edit.part === 'string' ? s.edit.id : undefined })
+      const rv = s.mode === 'draw' && s.rev ? s.props.find(q => q.id === s.rev) : undefined
+      drawPage(g, p, { theme: th, sim: f, hot, build: s.mode === 'draw' && s.build?.page === p.id ? s.build.plan.at(Math.max(0, (performance.now() - s.build.t0) * s.build.rate)) : undefined, mark: rv && new Set(rv.changed.filter(k => k.startsWith(p.id + '/')).map(k => k.slice(p.id.length + 1))), noted: rv && new Set(Object.keys(rv.comments).filter(k => k.startsWith(p.id + '/') && rv.comments[k].trim()).map(k => k.slice(p.id.length + 1))), hideText: s.edit && typeof s.edit.part === 'string' ? s.edit.id : undefined })
       if (s.mode === 'draw') {
         const px = 1 / v.z
         g.strokeStyle = th.sel; g.fillStyle = th.surface; g.lineWidth = 1.8 * px

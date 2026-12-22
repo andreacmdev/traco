@@ -11,6 +11,9 @@ import { SimDock, SimPanel } from './Sim'
 import { ExportDialog } from './Export'
 import { Thumb } from './Thumb'
 import { Icon, Logo } from './icons'
+import { AgentBar, AgentPanel, BuildCaption, Connect, Proposals } from './Agent'
+import { Library } from './Library'
+import { closeProposal, saveAll, startAgents, useful } from '../agent'
 
 const TOOLS: { name: string; kinds: Kind[] }[] = [{ name: 'Banco', kinds: ['table'] }, { name: 'Fluxo', kinds: FLOW }, { name: 'Livre', kinds: ['text', 'note', 'frame'] }]
 const KEYS: Record<string, Kind | 'select' | 'hand'> = { v: 'select', h: 'hand', t: 'table', i: 'start', f: 'end', p: 'process', d: 'decision', e: 'io', b: 'db', x: 'text', n: 'note', a: 'frame' }
@@ -19,24 +22,26 @@ const typing = (e: Event) => e.target instanceof HTMLElement && (/INPUT|TEXTAREA
 export const newDoc = () => guard(() => { loadDoc(emptyDoc(), null); toast('Clique duas vezes na área para criar o primeiro bloco') })
 
 export function App() {
-  const dark = useS(s => s.dark), mode = useS(s => s.mode), modal = useS(s => s.modal)
+  const dark = useS(s => s.dark), mode = useS(s => s.mode), modal = useS(s => s.modal), rev = useS(s => s.rev), one = useS(s => s.sel.size > 0)
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; localStorage.setItem('dark', dark ? '1' : '0'); window.desk.theme(dark) }, [dark])
   useEffect(() => {
     window.desk.onOpen(d => guard(() => take(d)))
-    window.desk.onAskClose(() => { if (!dirty()) { window.desk.draft.clear().finally(() => window.desk.closeNow()); return } guard(() => { window.desk.draft.clear().finally(() => window.desk.closeNow()) }) })
+    window.desk.onAskClose(async () => { closeProposal(); await saveAll(); if (!dirty()) { window.desk.draft.clear().finally(() => window.desk.closeNow()); return } guard(() => { window.desk.draft.clear().finally(() => window.desk.closeNow()) }) })
     ;(async () => {
-      if (await window.desk.ready()) return
+      if (await window.desk.ready()) return startAgents()
       const t = await window.desk.draft.read()
       if (t) try {
         const d = JSON.parse(t), doc = parseDoc(JSON.stringify(d.doc))
         if (doc.pages.some(p => p.nodes.length)) { loadDoc(doc, null, false); toast('Recuperamos o diagrama que não tinha sido salvo') }
       } catch { window.desk.draft.clear() }
+      startAgents()
     })()
     const key = (e: KeyboardEvent) => {
       const s = get(), c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase()
       if (s.ask) { if (k === 'escape') set({ ask: null }); return }
       if (c && k === 's') { e.preventDefault(); (document.activeElement as HTMLElement)?.blur?.(); save(e.shiftKey); return }
       if (c && k === 'o') { e.preventDefault(); open(); return }
+      if (c && k === 'l') { e.preventDefault(); if (s.modal !== 'export') set({ modal: 'library', playing: false }); return }
       if (c && k === 'n') { e.preventDefault(); newDoc(); return }
       if (c && k === 'e') { e.preventDefault(); if (page().nodes.length) set({ modal: 'export', playing: false }); return }
       if (k === 'escape' && s.modal) { if (s.modal !== 'export') set({ modal: null }); return }
@@ -68,21 +73,21 @@ export function App() {
   }, [])
   return (
     <div className="app" onDragOver={e => e.preventDefault()} onDrop={async e => { const f = e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); if (/\.sql$/i.test(f.name)) { importSql(await f.text(), f.name.replace(/\.sql$/i, '')); return } try { const d = await window.desk.openDropped(f); if (d) guard(() => take(d)); else toast('Solte aqui um arquivo .traco ou .sql', undefined, true) } catch (x) { fail(x, 'Não foi possível abrir.') } }}>
-      <Bar />
+      <Bar /><AgentBar />
       <main className={mode}>
         {mode === 'draw' && <Tools />}
-        <div className="stage"><Canvas />{mode === 'draw' && <Empty />}</div>
-        <aside>{mode === 'draw' ? <Inspector /> : <SimPanel />}</aside>
+        <div className="stage"><Canvas />{mode === 'draw' && <Empty />}<BuildCaption /></div>
+        <aside>{mode === 'draw' ? <>{rev && <AgentPanel />}{(!rev || one) && <Inspector />}</> : <SimPanel />}</aside>
       </main>
       {mode === 'sim' && <SimDock />}
       <Foot />
-      {modal === 'home' && <Home />}{modal === 'export' && <ExportDialog />}{modal === 'import' && <Import />}{modal === 'keys' && <Keys />}
+      {modal === 'home' && <Home />}{modal === 'export' && <ExportDialog />}{modal === 'import' && <Import />}{modal === 'keys' && <Keys />}{modal === 'props' && <Proposals />}{modal === 'connect' && <Connect />}{modal === 'library' && <Library />}
       <Confirm /><Toast />
     </div>
   )
 }
 function Bar() {
-  const name = useS(s => s.doc.name), mode = useS(s => s.mode), mod = useS(s => dirty(s)), dark = useS(s => s.dark), past = useS(s => s.past.length), fut = useS(s => s.future.length), p = usePage()
+  const name = useS(s => s.doc.name), mode = useS(s => s.mode), mod = useS(s => dirty(s)), dark = useS(s => s.dark), past = useS(s => s.past.length), fut = useS(s => s.future.length), p = usePage(), np = useS(s => useful(s).length)
   const [menu, setMenu] = useState(false), ref = useRef<HTMLDivElement>(null)
   useEffect(() => { if (!menu) return; const f = (e: Event) => { if (!(e instanceof KeyboardEvent) ? !ref.current?.contains(e.target as HTMLElement) : e.key === 'Escape') setMenu(false) }; addEventListener('pointerdown', f); addEventListener('keydown', f); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', f) } }, [menu])
   const go = (f: () => void) => () => { setMenu(false); f() }
@@ -92,11 +97,14 @@ function Bar() {
       {menu && <div className="pop" role="menu">
         <button role="menuitem" onClick={go(newDoc)}>Novo diagrama<kbd>Ctrl N</kbd></button>
         <button role="menuitem" onClick={go(open)}>Abrir<kbd>Ctrl O</kbd></button>
-        <button role="menuitem" onClick={go(() => set({ modal: 'home' }))}>Recentes e modelos</button><hr />
+        <button role="menuitem" onClick={go(() => set({ modal: 'home' }))}>Recentes e modelos</button>
+        <button role="menuitem" onClick={go(() => set({ modal: 'library' }))}>Biblioteca<kbd>Ctrl L</kbd></button><hr />
         <button role="menuitem" onClick={go(() => save())}>Salvar<kbd>Ctrl S</kbd></button>
         <button role="menuitem" onClick={go(() => save(true))}>Salvar como<kbd>Ctrl Shift S</kbd></button><hr />
         <button role="menuitem" onClick={go(() => set({ modal: 'import' }))}>Importar SQL</button>
         <button role="menuitem" disabled={!p.nodes.length} onClick={go(() => set({ modal: 'export', playing: false }))}>Exportar<kbd>Ctrl E</kbd></button><hr />
+        <button role="menuitem" onClick={go(() => set({ modal: 'connect' }))}>Conectar um agente</button>
+        <button role="menuitem" onClick={go(() => set({ modal: 'props' }))}>Propostas dos agentes{np > 0 && <kbd>{np}</kbd>}</button><hr />
         <button role="menuitem" onClick={go(() => set({ modal: 'keys' }))}>Atalhos do teclado<kbd>?</kbd></button>
       </div>}
     </div>
@@ -149,7 +157,7 @@ function Home() {
   useEffect(() => { window.desk.recents().then(l => setRec(l.flatMap(r => { try { return [{ ...r, page: parseDoc(r.text).pages[0] }] } catch { return [] } }).slice(0, 6))) }, [])
   const reopen = (p: string) => guard(async () => { const d = await window.desk.openRecent(p); if (d) take(d); else toast('Esse arquivo não está mais no lugar', undefined, true) })
   return <Modal title="O que vamos desenhar?" wide onClose={() => set({ modal: null })}>
-    <div className="starts"><button onClick={newDoc}><Icon n="plus" s={22} /><b>Diagrama em branco</b><span>Tabelas, fluxo ou os dois</span></button><button onClick={open}><Icon n="file" s={22} /><b>Abrir arquivo</b><span>Diagramas .traco salvos</span></button><button onClick={() => set({ modal: 'import' })}><Icon n="table" s={22} /><b>Começar por um SQL</b><span>O ERD sai pronto dos create table</span></button></div>
+    <div className="starts"><button onClick={newDoc}><Icon n="plus" s={22} /><b>Diagrama em branco</b><span>Tabelas, fluxo ou os dois</span></button><button onClick={open}><Icon n="file" s={22} /><b>Abrir arquivo</b><span>Diagramas .traco salvos</span></button><button onClick={() => set({ modal: 'library' })}><Icon n="library" s={22} /><b>Biblioteca</b><span>Busque no que já desenhou</span></button><button onClick={() => set({ modal: 'import' })}><Icon n="table" s={22} /><b>Começar por um SQL</b><span>O ERD sai pronto dos create table</span></button></div>
     {!!rec?.length && <><h2>Recentes</h2><div className="cards">{rec.map(r => <button key={r.path} title={r.path} onClick={() => reopen(r.path)}><Thumb page={r.page} /><b>{r.name}</b><span>{r.dir}</span></button>)}</div></>}
     <h2>Exemplos para abrir e mexer</h2>
     <div className="cards">{tpl.map(t => <button key={t.id} onClick={() => guard(() => { loadDoc(docFrom(t.name, [t.make()]), null) })}><Thumb page={t.page} /><b>{t.name}</b><span>{t.about}</span></button>)}</div>
@@ -179,7 +187,7 @@ function Import() {
 const HELP: [string, [string, string][]][] = [
   ['Desenhar', [['Duplo clique', 'Criar bloco ou editar texto'], ['Arrastar a bolinha', 'Ligar dois blocos'], ['T, D, P, E, B', 'Tabela, decisão, processo, entrada, banco'], ['I, F', 'Início e fim'], ['X, N, A', 'Texto, nota e área'], ['Enter', 'Editar o selecionado'], ['Alt ao arrastar', 'Ignorar o alinhamento automático']]],
   ['Tela', [['Roda do mouse', 'Rolar'], ['Ctrl e roda', 'Aproximar ou afastar'], ['Espaço e arrastar', 'Mover a tela'], ['Ctrl 0', 'Ver tudo']]],
-  ['Edição', [['Ctrl Z, Ctrl Y', 'Desfazer e refazer'], ['Ctrl C, V, X, D', 'Copiar, colar, recortar, duplicar'], ['Setas', 'Mover o selecionado'], ['Delete', 'Excluir']]],
+  ['Edição', [['Ctrl L', 'Abrir a biblioteca'], ['Ctrl Z, Ctrl Y', 'Desfazer e refazer'], ['Ctrl C, V, X, D', 'Copiar, colar, recortar, duplicar'], ['Setas', 'Mover o selecionado'], ['Delete', 'Excluir']]],
   ['Simulação', [['F5', 'Simular'], ['Espaço', 'Tocar ou pausar'], ['Setas', 'Passo anterior e próximo'], ['R', 'Recomeçar']]],
 ]
 const Keys = () => <Modal title="Atalhos do teclado" wide onClose={() => set({ modal: null })}><div className="keys">{HELP.map(([t, l]) => <section key={t}><h2>{t}</h2><dl>{l.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>)}</div></Modal>

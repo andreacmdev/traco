@@ -90,7 +90,23 @@ function lex(s: string): Tk[] {
 }
 const STOP = new Set(['not', 'null', 'default', 'primary', 'unique', 'references', 'check', 'constraint', 'generated', 'collate', 'auto_increment', 'autoincrement', 'identity', 'comment', 'on', 'foreign', 'key', 'as'])
 export interface Imported { page: Page; tables: number; relations: number; skipped: string[] }
+/** Regras check de cada tabela. O ERD não as desenha, então vão para a descrição da tabela em vez de sumir. */
+export function checks(src: string): Map<string, string[]> {
+  const o = new Map<string, string[]>(), t = src.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, ' ')
+  const close = (i: number) => { let d = 0, q = false; for (; i < t.length; i++) { const c = t[i]; if (c === "'") q = !q; else if (!q && c === '(') d++; else if (!q && c === ')' && !--d) return i } return t.length }
+  for (const m of t.matchAll(/\b(?:create\s+table(?:\s+if\s+not\s+exists)?|alter\s+table(?:\s+only)?)\s+([^\s(;]+)([^(;]*)/gi)) {
+    const at = m.index + m[0].length, alter = /^alter/i.test(m[0]), end = alter ? (t.indexOf(';', at) + 1 || t.length + 1) - 1 : close(at), name = m[1].replace(/["`[\]]/g, '').replace(/^(public|dbo)\./i, '').toLowerCase()
+    const body = t.slice(alter ? m.index : at, end)
+    for (const c of body.matchAll(/\bcheck\s*\(/gi)) { const a = (alter ? m.index : at) + c.index + c[0].length - 1; o.set(name, [...(o.get(name) ?? []), t.slice(a + 1, close(a)).replace(/\s+/g, ' ').trim()]) }
+  }
+  return o
+}
 export function fromSql(src: string, name = 'Banco'): Imported {
+  const r = readSql(src, name), ck = checks(src)
+  if (!ck.size) return r
+  return { ...r, page: { ...r.page, nodes: r.page.nodes.map(n => { const l = ck.get(n.text.toLowerCase()); return l ? { ...n, comment: [n.comment, 'Regras: ' + l.join('; ')].filter(Boolean).join('\n') } : n }) } }
+}
+function readSql(src: string, name: string): Imported {
   const ts = lex(src), stm: Tk[][] = [[]]
   for (const t of ts) { if ((t.v === ';' && !t.q) || (t.v.toLowerCase() === 'go' && !t.q && stm[stm.length - 1].length === 0)) stm.push([]); else stm[stm.length - 1].push(t) }
   const tabs = new Map<string, Node>(), fks: { t: string; cols: string[]; rt: string; rc: string[]; del?: string }[] = [], skipped: string[] = []

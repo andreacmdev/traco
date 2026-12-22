@@ -16,7 +16,7 @@ O Traço é um app desktop para Windows. Funciona sem internet e sem conta, e os
 
 ## Instalação
 
-1. Baixe o `Traco-Instalador-1.0.0.exe` na [página de versões](https://github.com/andreacmdev/traco/releases/latest).
+1. Baixe o `Traco-Instalador` na [página de versões](https://github.com/andreacmdev/traco/releases/latest).
 2. Execute e siga as etapas. Não precisa ser administrador.
 
 Requer Windows 10 ou 11 de 64 bits.
@@ -46,6 +46,30 @@ Requer Windows 10 ou 11 de 64 bits.
 - **Escolha manual:** sem condição, a simulação para e pergunta qual caminho seguir.
 - **Cenários salvos:** guarde os valores de cada teste e veja quais caminhos nenhum deles percorre.
 - **Linha do tempo:** toque, pause, avance, volte ou arraste até qualquer passo.
+
+### Aprovar a lógica antes do código
+
+<img src="docs/agente.png" alt="Proposta desenhada por um agente, com um comentário do usuário em um bloco e os botões de aprovar, pedir ajustes e recusar">
+
+Conecte o Claude Code, o Codex, o Copilot ou outro agente com suporte a MCP. Ele desenha a funcionalidade no Traço e espera a sua decisão antes de programar.
+
+- **Ao vivo:** cada bloco surge na tela com o motivo de existir.
+- **Conferência automática:** o agente recebe os problemas do desenho, o resultado de cada cenário e os caminhos sem teste.
+- **Você decide:** rode os cenários, comente em um bloco, mude o desenho à mão e aprove, peça ajustes ou recuse. O agente não tem como aprovar por você.
+- **Versões:** a cada ajuste, o que mudou aparece destacado.
+- **Mapa do que já existe:** peça para o agente desenhar como o sistema funciona hoje. Confirmar o mapa não autoriza mudar código.
+- **Seu trabalho fica à parte:** a proposta abre separada do diagrama em que você está mexendo.
+
+[Como conectar](#conectar-um-agente)
+
+### Reencontrar o que já desenhou
+
+<img src="docs/biblioteca.png" alt="Biblioteca com pastas por projeto à esquerda, busca no topo e miniaturas dos diagramas">
+
+- **Uma pasta sua:** a Biblioteca (`Ctrl L`) é uma pasta comum do computador, com um projeto em cada subpasta.
+- **Busca por dentro:** procure por tabela, coluna, bloco, condição ou nome, e abra direto no ponto encontrado.
+- **Organização:** crie pastas, mova, renomeie e exclua. O que é excluído vai para a Lixeira.
+- **Propostas aprovadas** entram sozinhas na pasta do projeto, sempre em arquivo novo.
 
 ### Exportar
 
@@ -81,6 +105,26 @@ Requer Windows 10 ou 11 de 64 bits.
 3. Passe o mouse sobre a linha `id` e arraste a bolinha até outra tabela.
 
 Tabelas e fluxos podem ficar na mesma página, e cada arquivo pode ter várias páginas.
+
+## Conectar um agente
+
+1. No menu do Traço, abra **Conectar um agente** e escolha o seu.
+2. Copie o comando ou a configuração, que já vem com os caminhos da sua instalação.
+3. Peça ao agente: *"Antes de escrever código, desenhe no Traço o banco e a lógica desta funcionalidade e espere a minha aprovação: ..."*
+
+Se o Traço estiver fechado, o agente abre o app.
+
+| Ferramenta MCP | O que faz |
+| --- | --- |
+| `desenhar_fluxo` | Desenha a lógica com condições e cenários, e devolve a simulação |
+| `desenhar_banco` | Desenha o ERD a partir de `create table`, sem executar nada |
+| `pedir_aprovacao` | Avisa você e espera a decisão |
+| `ver_decisao` | Devolve a decisão, os comentários e o desenho final |
+| `buscar_na_biblioteca` | Procura nos diagramas guardados antes de propor algo parecido |
+| `ler_da_biblioteca` | Lê um diagrama guardado |
+| `ler_diagrama` | Lê o diagrama aberto, para o agente implementar o que você desenhou |
+
+A aprovação é um combinado com o agente: o Traço informa a decisão, mas não impede tecnicamente que ele edite arquivos antes dela.
 
 ## Condições e variáveis
 
@@ -124,6 +168,7 @@ As expressões são interpretadas por uma linguagem própria e nunca executam Ja
 
 - Os diagramas são salvos em arquivos `.traco`, em JSON legível, que funcionam bem com Git.
 - O app não envia dados para nenhum servidor.
+- A conexão com agentes é local, protegida por uma chave que muda a cada abertura. O agente conectado recebe as propostas e pode ler o diagrama aberto e os guardados na Biblioteca, de todos os projetos. O que ele lê segue para o provedor de IA dele.
 - Alterações não salvas ficam em um rascunho local, recuperado na próxima abertura se o app fechar de repente.
 
 ## Limitações atuais
@@ -148,11 +193,11 @@ npm start
 | --- | --- |
 | `npm start` | Compila e abre o app |
 | `npm test` | Testa expressões, simulação, SQL e rotas das linhas |
-| `npm run e2e` | Abre o app e testa desenho e exportação com mouse e teclado |
+| `npm run e2e` | Abre o app e testa desenho, exportação, agentes e biblioteca |
 | `npm run dist` | Gera o instalador em `release/` |
 
 ```text
-electron/      janela, arquivos, diálogos e geração do PDF
+electron/      janela, arquivos, biblioteca, PDF e servidor MCP
 src/core/      modelo, rotas, simulador, SQL, desenho e exportação
 src/ui/        editor em React
 tests/         testes unitários e do app completo

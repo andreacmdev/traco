@@ -125,7 +125,7 @@ export function drawLabel(c: Ctx, text: string, at: Pt, th: Theme, on = false, i
   c.globalAlpha *= ink; c.fillStyle = on ? th.onMarker : th.ink; c.font = F.label; c.textAlign = 'center'; c.fillText(text, at.x, at.y + 4)
 }
 
-export interface DrawOpts { theme: Theme; sim?: SimFrame; build?: BuildFrame; time?: number; hideText?: string; hot?: Set<string>; warn?: Set<string> }
+export interface DrawOpts { theme: Theme; sim?: SimFrame; build?: BuildFrame; time?: number; hideText?: string; hot?: Set<string>; warn?: Set<string>; /** blocos que mudaram e blocos comentados na revisão */ mark?: Set<string>; noted?: Set<string> }
 export function drawPage(c: Ctx, p: Page, o: DrawOpts) {
   const th = o.theme, rs = routes(p), s = o.sim, b = o.build
   const vis = (id: string) => !s || s.visited.has(id)
@@ -137,6 +137,7 @@ export function drawPage(c: Ctx, p: Page, o: DrawOpts) {
     f(); c.restore()
   }
   for (const n of p.nodes) if (n.kind === 'frame') pop(n, () => drawNode(c, n, th, o.hideText === n.id))
+  if (o.mark && !b) for (const n of p.nodes) if (o.mark.has(n.id)) { c.save(); c.fillStyle = th.marker; if (th.name === 'escuro') c.globalAlpha = 0.6; shapePath(c, n, 5); c.fill(); c.restore() }
   // marca-texto: o caminho percorrido fica pintado por baixo das linhas
   if (s) {
     c.save(); c.strokeStyle = th.marker; c.lineWidth = 13; c.lineCap = 'round'; c.lineJoin = 'round'; if (th.name === 'escuro') c.globalAlpha = 0.6
@@ -164,6 +165,11 @@ export function drawPage(c: Ctx, p: Page, o: DrawOpts) {
     if (b) c.globalAlpha = Math.max(0, ((b.edges.get(e.id) ?? 0) - 0.5) * 2)
     if (c.globalAlpha > 0) drawLabel(c, e.label, r.label, th, on, s && !on && !s.options?.has(e.id) ? 0.6 : 1)
     c.restore()
+  }
+  if (o.noted) for (const n of p.nodes) if (o.noted.has(n.id)) {
+    const x = n.x + n.w - (n.kind === 'decision' ? n.w * 0.2 : 8), y = n.y + (n.kind === 'decision' ? n.h * 0.14 : 0)
+    c.save(); c.fillStyle = th.sel; rr(c, x - 12, y - 11, 24, 18, 5); c.fill(); c.beginPath(); c.moveTo(x - 5, y + 6); c.lineTo(x - 5, y + 12); c.lineTo(x + 2, y + 6); c.fill()
+    c.fillStyle = th.board; for (const d of [-5, 0, 5]) { circle(c, x + d, y - 2, 1.5); c.fill() } c.restore()
   }
   if (s?.token) {
     const q = s.token

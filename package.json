@@ -1,7 +1,7 @@
 {
   "name": "traco",
   "productName": "Traço",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Desenho de ERD e fluxos com simulação passo a passo",
   "author": "andreacmdev",
@@ -13,7 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "start": "npm run build && electron .",
     "test": "vitest run tests/unit",
-    "e2e": "npm run build && node tests/e2e-desenho.mjs && node tests/e2e-exportar.mjs",
+    "e2e": "npm run build && node tests/e2e-desenho.mjs && node tests/e2e-exportar.mjs && node tests/e2e-agente.mjs && node tests/e2e-biblioteca.mjs",
     "dist": "npm run build && electron-builder --win nsis"
   },
   "build": {
