@@ -163,3 +163,7 @@ O mesmo código desenha a tela, o vídeo e o PDF. `render.ts` usa a API do Canva
 Feito com Electron, TypeScript, React e Vite. Usa [dagre](https://github.com/dagrejs/dagre) para organizar diagramas, [Mediabunny](https://github.com/Vanilagy/mediabunny) para MP4 e [gifenc](https://github.com/mattdesl/gifenc) para GIF. As fontes são Schibsted Grotesk e Spline Sans Mono, sob a licença SIL OFL 1.1.
 
 Encontrou um problema ou tem uma ideia? [Abra uma issue](https://github.com/andreacmdev/traco/issues).
+
+## Licença
+
+[MIT](LICENSE). Você pode usar, modificar e distribuir, inclusive comercialmente, mantendo o aviso de copyright. As bibliotecas e fontes incluídas seguem as próprias licenças.

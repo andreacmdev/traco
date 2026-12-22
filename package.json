@@ -5,6 +5,7 @@
   "private": true,
   "description": "Desenho de ERD e fluxos com simulação passo a passo",
   "author": "andreacmdev",
+  "license": "MIT",
   "homepage": "https://github.com/andreacmdev/traco",
   "repository": { "type": "git", "url": "git+https://github.com/andreacmdev/traco.git" },
   "main": "electron/main.cjs",
