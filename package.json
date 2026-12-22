@@ -1,0 +1,79 @@
+{
+  "name": "traco",
+  "productName": "Traço",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desenho de ERD e fluxos com simulação passo a passo",
+  "author": "andreacmdev",
+  "homepage": "https://github.com/andreacmdev/traco",
+  "repository": { "type": "git", "url": "git+https://github.com/andreacmdev/traco.git" },
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && electron .",
+    "test": "vitest run tests/unit",
+    "e2e": "npm run build && node tests/e2e-desenho.mjs && node tests/e2e-exportar.mjs",
+    "dist": "npm run build && electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "br.com.traco.app",
+    "publish": null,
+    "productName": "Traço",
+    "executableName": "Traco",
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "traco",
+        "name": "Diagrama Traço",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Traço",
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046",
+      "artifactName": "Traco-Instalador-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "@dagrejs/dagre": "^3.1.5",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@fontsource-variable/spline-sans-mono": "^5.3.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "gifenc": "^1.0.3",
+    "mediabunny": "^1.66.8",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

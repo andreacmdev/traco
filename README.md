@@ -1,0 +1,165 @@
+<div align="center">
+
+<img src="build/icon.png" width="88" alt="">
+
+# Traço
+
+Desenhe o ERD do banco e os fluxos do sistema, e veja a lógica funcionando antes de programar.
+
+[**Baixar para Windows**](https://github.com/andreacmdev/traco/releases/latest) &nbsp;|&nbsp; [Primeiros passos](#primeiros-passos) &nbsp;|&nbsp; [Condições e variáveis](#condições-e-variáveis) &nbsp;|&nbsp; [Desenvolvimento](#desenvolvimento)
+
+<img src="docs/simulacao.gif" width="820" alt="Simulação de um login: a primeira senha está errada, o fluxo volta e a segunda tentativa entra no sistema">
+
+</div>
+
+O Traço é um app desktop para Windows. Funciona sem internet e sem conta, e os diagramas ficam em arquivos no seu computador.
+
+## Instalação
+
+1. Baixe o `Traco-Instalador-1.0.0.exe` na [página de versões](https://github.com/andreacmdev/traco/releases/latest).
+2. Execute e siga as etapas. Não precisa ser administrador.
+
+Requer Windows 10 ou 11 de 64 bits.
+
+> O instalador não tem assinatura digital, então o Windows pode mostrar um aviso de fornecedor desconhecido. Para continuar, clique em **Mais informações** e em **Executar assim mesmo**. Se preferir, [compile você mesmo](#desenvolvimento).
+
+## O que dá para fazer
+
+### Modelar o banco
+
+<img src="docs/erd.png" alt="ERD de uma loja com sete tabelas, revisão do modelo e SQL gerado ao lado">
+
+- **Colunas pelo teclado:** digite `email varchar(160) nn uq` e Enter para ir à próxima. Sem o tipo, ele é sugerido pelo nome.
+- **Chaves estrangeiras automáticas:** arraste de `clientes` até `pedidos` e a coluna `cliente_id` é criada e ligada.
+- **Cardinalidade em pé de galinha**, coerente com as colunas obrigatórias e únicas.
+- **Muitos para muitos** com a tabela de ligação criada para você.
+- **Importação de SQL:** cole os `create table` de PostgreSQL, Supabase, MySQL, SQL Server ou SQLite e o ERD sai organizado.
+- **Geração de SQL** para PostgreSQL, MySQL, SQL Server e SQLite.
+- **Revisão do modelo:** aponta tabela sem chave primária, tipos incompatíveis entre chaves, nomes repetidos e colunas `_id` sem ligação.
+
+### Desenhar e simular fluxos
+
+<img src="docs/simulador.png" alt="Simulação parada em uma decisão, perguntando se o gerente aprova ou recusa">
+
+- **Decisões que decidem:** cada uma pode ter uma condição, como `total <= limite`, e a simulação segue a saída certa.
+- **Variáveis ao vivo:** os blocos leem, calculam e alteram valores, e cada conta aparece: `1800 <= 1000: falso`.
+- **Escolha manual:** sem condição, a simulação para e pergunta qual caminho seguir.
+- **Cenários salvos:** guarde os valores de cada teste e veja quais caminhos nenhum deles percorre.
+- **Linha do tempo:** toque, pause, avance, volte ou arraste até qualquer passo.
+
+### Exportar
+
+<img src="docs/exportar.png" alt="Janela de exportação com prévia do vídeo da simulação">
+
+| Formato | O que sai |
+| --- | --- |
+| PDF | Desenho vetorial com texto selecionável, em A4, A3 ou no tamanho do diagrama. Também exporta a simulação com um passo por folha |
+| MP4 | Vídeo da simulação ou da montagem do diagrama, em 720p, 1080p ou 1440p |
+| GIF | A mesma animação, para documentos e mensagens |
+| PNG | Imagem em até 4×, com fundo transparente opcional |
+| SVG | Vetor editável em outros programas |
+| SQL | Script de criação das tabelas |
+
+<details>
+<summary>Ver a montagem animada de um ERD</summary>
+<br>
+<img src="docs/montagem.gif" alt="Tabelas de um ERD aparecendo uma a uma, com as relações sendo desenhadas">
+</details>
+
+## Primeiros passos
+
+**Veja um fluxo rodando**
+
+1. Na tela inicial, abra o exemplo **Aprovar pedido**.
+2. Aperte `F5` e escolha o cenário **Acima do limite**.
+3. Quando a simulação perguntar se o gerente aprova, escolha um caminho.
+
+**Crie um ERD**
+
+1. Comece um diagrama em branco e clique duas vezes na área de desenho.
+2. Digite o nome da tabela, Enter, e depois uma coluna por linha.
+3. Passe o mouse sobre a linha `id` e arraste a bolinha até outra tabela.
+
+Tabelas e fluxos podem ficar na mesma página, e cada arquivo pode ter várias páginas.
+
+## Condições e variáveis
+
+Condições ficam nos blocos de **Decisão**. Ações ficam nos demais blocos, uma por linha.
+
+```text
+saldo >= total e ativo          condição
+status = "pago" ou total == 0   condição
+saldo = saldo - total           ação
+tentativas += 1                 ação
+```
+
+| Recurso | Como escrever |
+| --- | --- |
+| Comparar | `=` `==` `!=` `<` `>` `<=` `>=` |
+| Calcular | `+` `-` `*` `/` `%` e parênteses |
+| Combinar | `e` `ou` `não` |
+| Textos | `"entre aspas"`, sem diferenciar maiúsculas na comparação |
+| Funções | `arredonda` `tamanho` `maiusculo` `minusculo` `contem` `minimo` `maximo` `absoluto` |
+| Mensagens | `Total: {total}` nos blocos de saída |
+
+**Nome das saídas:** use `Sim` e `Não`, um valor como `pago`, ou `Senão` para o restante.
+
+**Leituras repetidas:** em um laço, separe os valores do cenário com ponto e vírgula. Com `errada; certa`, a primeira leitura recebe `errada` e a segunda recebe `certa`.
+
+As expressões são interpretadas por uma linguagem própria e nunca executam JavaScript. A simulação para em 300 passos, para detectar laços sem saída.
+
+## Atalhos
+
+| Desenho | | Simulação e arquivo | |
+| --- | --- | --- | --- |
+| Duplo clique | Criar ou editar | `F5` | Simular |
+| `T` `D` `P` `E` `B` | Tabela, decisão, processo, entrada, banco | `Espaço` | Tocar ou pausar |
+| `I` `F` | Início e fim | `←` `→` | Passo anterior e próximo |
+| `X` `N` `A` | Texto, nota e área | `R` | Recomeçar |
+| `Ctrl` + roda | Aproximar ou afastar | `Ctrl S` | Salvar |
+| `Espaço` + arrastar | Mover a tela | `Ctrl E` | Exportar |
+| `Ctrl 0` | Ver tudo | `?` | Todos os atalhos |
+
+## Arquivos e privacidade
+
+- Os diagramas são salvos em arquivos `.traco`, em JSON legível, que funcionam bem com Git.
+- O app não envia dados para nenhum servidor.
+- Alterações não salvas ficam em um rascunho local, recuperado na próxima abertura se o app fechar de repente.
+
+## Limitações atuais
+
+- Só há versão para Windows.
+- Não há atualização automática. Para atualizar, instale a versão nova por cima.
+- Não há edição simultânea por várias pessoas.
+- Confira o SQL gerado antes de usar em produção. Os testes verificam a ida e volta entre os formatos, mas não executam os scripts em bancos reais.
+
+## Desenvolvimento
+
+Requer [Node.js](https://nodejs.org) 22.12 ou mais recente.
+
+```bash
+git clone https://github.com/andreacmdev/traco.git
+cd traco
+npm install
+npm start
+```
+
+| Comando | O que faz |
+| --- | --- |
+| `npm start` | Compila e abre o app |
+| `npm test` | Testa expressões, simulação, SQL e rotas das linhas |
+| `npm run e2e` | Abre o app e testa desenho e exportação com mouse e teclado |
+| `npm run dist` | Gera o instalador em `release/` |
+
+```text
+electron/      janela, arquivos, diálogos e geração do PDF
+src/core/      modelo, rotas, simulador, SQL, desenho e exportação
+src/ui/        editor em React
+tests/         testes unitários e do app completo
+```
+
+O mesmo código desenha a tela, o vídeo e o PDF. `render.ts` usa a API do Canvas, e `svgctx.ts` implementa essa API em vetor, por isso o arquivo exportado sai igual ao que está na tela.
+
+Feito com Electron, TypeScript, React e Vite. Usa [dagre](https://github.com/dagrejs/dagre) para organizar diagramas, [Mediabunny](https://github.com/Vanilagy/mediabunny) para MP4 e [gifenc](https://github.com/mattdesl/gifenc) para GIF. As fontes são Schibsted Grotesk e Spline Sans Mono, sob a licença SIL OFL 1.1.
+
+Encontrou um problema ou tem uma ideia? [Abra uma issue](https://github.com/andreacmdev/traco/issues).
